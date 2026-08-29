@@ -38,6 +38,16 @@ export const styles = css`
     -webkit-tap-highlight-color: transparent;
     container-type: size;
     container-name: picker;
+    /* size containment means the host CANNOT be content-sized: with no height
+       it resolves to 0 and every panel spills out of .container's clip. This
+       default is what an unstyled <gs-birthday-picker> renders at. A height,
+       max-height or flex basis set on the element from the outer tree wins
+       over a :host rule, so consumers that size the box are untouched. The
+       value is the measured floor of the tallest step (portrait year grid:
+       5 rows at a 48px row minimum, plus the nav, the dots and the result
+       bar's 5rem reserve) — one notch under it and the default box would
+       ship with a scrollbar. */
+    height: 36rem;
   }
 
   .container {
@@ -134,62 +144,102 @@ export const styles = css`
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 24px 28px 12px;
+    gap: 8px;
+    padding: 20px 16px 10px;
   }
   .decade-label {
     font-family: var(--_font-serif);
     font-size: clamp(28px, 4vw, 48px);
     color: var(--_fg);
     font-weight: 400;
-    min-width: 140px;
+    flex: 1 1 auto;
+    min-width: 0;
     text-align: center;
   }
-  .nav-btn {
-    width: clamp(52px, 6vw, 72px);
-    height: clamp(52px, 6vw, 72px);
-    border-radius: 50%;
-    border: 1px solid var(--_border);
-    background: var(--_bg);
+  /* The step buttons name the decade they lead to, so the axis is legible
+     from the control itself rather than from an arrow plus a caption. At a
+     boundary the button keeps its box and goes invisible: hiding rather
+     than removing stops the current-decade label from jumping sideways when
+     the signer reaches either end. */
+  .decade-step {
     display: flex;
     align-items: center;
-    justify-content: center;
+    gap: 6px;
+    flex: 0 0 auto;
+    min-height: var(--_touch-min);
+    padding: 8px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--_border);
+    background: var(--_bg);
+    font-family: var(--_font-mono);
+    font-size: clamp(15px, 1.8vw, 20px);
+    color: var(--_muted);
     cursor: pointer;
-    font-size: clamp(22px, 3vw, 32px);
-    color: var(--_fg);
+    white-space: nowrap;
     transition: all 0.15s;
-    flex-shrink: 0;
   }
-  .nav-btn:active {
-    background: var(--_border);
-    transform: scale(0.93);
+  .decade-step:active {
+    background: var(--_accent-soft);
+    border-color: var(--_accent);
+    color: var(--_fg);
+    transform: scale(0.96);
   }
-  .nav-btn[disabled] {
-    opacity: 0.3;
+  .decade-step[disabled] {
+    visibility: hidden;
     pointer-events: none;
   }
+  .decade-step-arrow {
+    font-size: 1.2em;
+    line-height: 1;
+    opacity: 0.55;
+  }
 
+  /* The decade rail is a native scroll-snap carousel: the page tracks the
+     finger, keeps its momentum and rubber-bands at both ends, and a trackpad
+     or wheel drives it for free. The previous version measured the drag in JS
+     and never drew it — the decade simply changed under you. */
   .decade-swipe-area {
     position: relative;
-    overflow: hidden;
-    touch-action: pan-y;
-    padding: 12px 24px 24px;
+    display: flex;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    /* Horizontal padding belongs to the page, not the scroller: a flex
+       scroller's trailing padding is dropped by several engines, which would
+       crop the last decade. */
+    padding: 12px 0 24px;
     flex: 1 1 auto;
     min-height: 0;
-    display: flex;
-    flex-direction: column;
+  }
+  .decade-swipe-area::-webkit-scrollbar {
+    display: none;
   }
 
   .decade-page {
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     grid-auto-rows: 1fr;
     gap: clamp(8px, 1.2vw, 16px);
-    flex: 1 1 auto;
+    /* One rail-width per decade, snapped to its leading edge. 100% resolves
+       against the scroller's content box, so the pages track the host. */
+    flex: 0 0 100%;
+    box-sizing: border-box;
+    padding: 0 24px;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
     min-height: 0;
+    /* A host too short for five rows scrolls the years rather than clipping
+       1998/1999 behind the rail's overflow. */
+    overflow-y: auto;
   }
 
   .year-btn {
     padding: 8px;
+    min-width: 0;
+    overflow: hidden;
     border-radius: var(--_radius);
     border: 1px solid var(--_border);
     background: var(--_bg);
@@ -214,12 +264,6 @@ export const styles = css`
     pointer-events: none;
   }
 
-  .swipe-hint {
-    text-align: center;
-    font-size: clamp(12px, 1.5vw, 16px);
-    color: var(--_muted);
-    padding: 4px 0 8px;
-  }
   .swipe-dots {
     display: flex;
     justify-content: center;
@@ -251,9 +295,10 @@ export const styles = css`
 
   .month-expanded {
     flex: 1 1 100%;
+    overflow-y: auto;
     padding: clamp(16px, 3vw, 32px);
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     grid-template-rows: repeat(4, 1fr);
     gap: clamp(10px, 1.5vw, 18px);
     max-width: 36rem;
@@ -263,6 +308,8 @@ export const styles = css`
 
   .month-grid-btn {
     border-radius: var(--_radius);
+    min-width: 0;
+    overflow: hidden;
     border: 2px solid var(--_border);
     background: var(--_bg);
     font-family: inherit;
@@ -300,7 +347,7 @@ export const styles = css`
 
   .day-header {
     display: grid;
-    grid-template-columns: repeat(7, 1fr);
+    grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: 4px;
     margin-bottom: 8px;
     width: 100%;
@@ -317,7 +364,8 @@ export const styles = css`
 
   .day-grid {
     display: grid;
-    grid-template-columns: repeat(7, 1fr);
+    overflow-y: auto;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
     grid-template-rows: repeat(6, 1fr);
     gap: clamp(4px, 0.6vw, 8px);
     width: 100%;
@@ -328,6 +376,8 @@ export const styles = css`
 
   .day-cell {
     border-radius: 50%;
+    min-width: 0;
+    overflow: hidden;
     border: none;
     background: transparent;
     font-family: var(--_font-mono);
@@ -393,7 +443,7 @@ export const styles = css`
      short+wide regardless of viewport. */
   @media (orientation: portrait) {
     .decade-page {
-      grid-template-columns: repeat(2, 1fr);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     .year-btn {
       font-size: clamp(20px, 4vw, 32px);
@@ -405,7 +455,7 @@ export const styles = css`
 
   @media (orientation: landscape) {
     .decade-page {
-      grid-template-columns: repeat(5, 1fr);
+      grid-template-columns: repeat(5, minmax(0, 1fr));
     }
   }
 
@@ -413,7 +463,7 @@ export const styles = css`
      Container query on the HOST's own size. Targets landscape-phone-ish
      hosts (<=480px tall, >=700px wide) regardless of what the outer
      viewport actually is. In this mode we rearrange the year step into
-     a 2-column layout (decade nav + hint + dots stacked on the left,
+     a 2-column layout (decade nav + dots stacked on the left,
      year grid filling the right), and compress the month grid so its
      vertical footprint shrinks. Template shape is unchanged; this is
      pure CSS grid-column/grid-row placement. */
@@ -433,15 +483,18 @@ export const styles = css`
     }
     .decade-label {
       font-size: clamp(24px, 3vw, 36px);
-      min-width: 100px;
+    }
+    /* The left column is minmax(220px, 1fr); full-size pills plus the
+       serif label do not fit it, so the arrows drop and the labels shrink. */
+    .decade-step {
+      font-size: 13px;
+      padding: 6px 10px;
+      gap: 0;
+    }
+    .decade-step-arrow {
+      display: none;
     }
 
-    .swipe-hint {
-      grid-column: 1;
-      grid-row: 2;
-      align-self: end;
-      padding: 4px 0;
-    }
     .swipe-dots {
       grid-column: 1;
       grid-row: 3;
@@ -451,16 +504,17 @@ export const styles = css`
     .decade-swipe-area {
       grid-column: 2;
       grid-row: 1 / -1;
-      padding: 8px 8px 8px 0;
+      padding: 8px 0;
     }
     /* 5 cols x 2 rows of year buttons for a wide, short space. */
     .decade-page {
-      grid-template-columns: repeat(5, 1fr);
+      grid-template-columns: repeat(5, minmax(0, 1fr));
       grid-template-rows: repeat(2, 1fr);
       grid-auto-rows: unset;
+      padding: 0 8px 0 0;
     }
     .year-btn {
-      font-size: clamp(16px, 2vw, 22px);
+      font-size: clamp(13px, 1.6vw, 20px);
       min-height: 40px;
       padding: 4px;
     }
@@ -468,7 +522,7 @@ export const styles = css`
     /* Compress the month grid to 4 cols x 3 rows (was 3x4) so its
        vertical footprint fits a short host without overflow. */
     .month-expanded {
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       grid-template-rows: repeat(3, 1fr);
       padding: clamp(8px, 1.5vw, 16px);
       gap: clamp(6px, 1vw, 12px);
