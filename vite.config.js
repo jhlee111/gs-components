@@ -3,6 +3,11 @@ import tidewave from 'tidewave/vite-plugin';
 
 export default defineConfig({
   plugins: [tidewave()],
+  server: {
+    // Real-device testing goes through a `cloudflared tunnel --url` quick
+    // tunnel, whose Host header Vite would otherwise reject.
+    allowedHosts: ['.trycloudflare.com'],
+  },
   build: {
     lib: {
       entry: {
