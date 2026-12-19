@@ -46,6 +46,23 @@ export class GsBirthdayPicker extends LitElement {
     if (this.value) this._parseValue(this.value);
   }
 
+  // `value` is the one public input after mount: a complete ISO date jumps to
+  // the month/day step showing that day, '' goes back to the year step, and
+  // anything else is ignored. A value equal to the picker's own date is the
+  // echo of a tap (or the reflected attribute) and changes nothing.
+  willUpdate(changed) {
+    if (!changed.has('value') || changed.get('value') === undefined) return;
+    if (this.value === this._formattedDate) return;
+    if (!this.value) this._resetToYear();
+    else this._parseValue(this.value);
+  }
+
+  /** Clear the selection and return to the year step, without an event. */
+  reset() {
+    this.value = '';
+    this._resetToYear();
+  }
+
   // The rail is laid out in CSS, so its scroll position only exists after a
   // render. Park it on the current decade on first paint and after any change
   // that came from outside the rail (a parsed `value`, a new min/max).
@@ -107,9 +124,10 @@ export class GsBirthdayPicker extends LitElement {
 
   // --- Value parsing ---
   _parseValue(v) {
-    const match = v.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    const match = String(v).match(/^(\d{4})-(\d{2})-(\d{2})$/);
     if (!match) return;
     const [, y, m, d] = match.map(Number);
+    if (m < 1 || m > 12 || d < 1 || d > new Date(y, m, 0).getDate()) return;
     this.selectedYear = y;
     this.selectedMonth = m - 1;
     this.selectedDay = d;
@@ -177,6 +195,7 @@ export class GsBirthdayPicker extends LitElement {
     this.selectedDay = null;
     this.monthExpanded = true;
     this.step = 'monthday';
+    this.value = '';
     this._emitChanged();
   }
 
@@ -184,6 +203,7 @@ export class GsBirthdayPicker extends LitElement {
     this.selectedMonth = m;
     this.selectedDay = null;
     this.monthExpanded = false;
+    this.value = '';
     this._emitChanged();
   }
 
@@ -230,6 +250,15 @@ export class GsBirthdayPicker extends LitElement {
     this.selectedMonth = null;
     this.selectedDay = null;
     this.monthExpanded = true;
+    this.value = '';
+  }
+
+  _resetToYear() {
+    this.selectedYear = null;
+    this.selectedMonth = null;
+    this.selectedDay = null;
+    this.monthExpanded = true;
+    this.step = 'year';
   }
 
   // --- Render ---
