@@ -79,7 +79,7 @@ The two step buttons flanking the label name the decade they lead to (`‹ 1980s
 | `min-year` | `minYear` | number | `1930` | Earliest selectable year. |
 | `max-year` | `maxYear` | number | current year | Latest selectable year; future years are disabled. |
 | `default-decade` | `defaultDecade` | number | current year − 30, floored to decade | Decade shown on first open. |
-| `value` | `value` | string | `''` | ISO `YYYY-MM-DD`; reflected to attribute. Set to prefill. |
+| `value` | `value` | string | `''` | ISO `YYYY-MM-DD` of the complete date, `''` while the date is incomplete; reflected to attribute. Setting it at any time moves the picker: a valid date jumps to the month/day step showing that day, `''` returns to the year step, anything else is ignored. Setting it fires no event. |
 
 ---
 
@@ -91,6 +91,14 @@ The two step buttons flanking the label name the decade they lead to (`‹ 1980s
 | `gs-birthday-selected` | `{ year, month, day, date, iso, age }` — fired once all three fields are set. |
 
 Both events bubble and cross shadow DOM boundaries.
+
+## Methods
+
+| Method | Effect |
+| --- | --- |
+| `reset()` | Clears the selection (`value = ''`) and returns to the year step, even when only a year or month had been picked. Fires no event. |
+
+Under Phoenix LiveView the element sits inside `phx-update="ignore"`, so a server re-render never reaches `value`: set the property (or call `reset()`) from the hook instead.
 
 ---
 
